@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>VELOUR — Image Analysis</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400&family=DM+Sans:wght@300;400&display=swap" rel="stylesheet"/>
+
+  <style>
+    body {
+  cursor: none;
+}
+
+/* Custom Cursor */
+.cursor {
+  position: fixed;
+  width: 12px;
+  height: 12px;
+  background: var(--gold);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 9999;
+  transform: translate(-50%, -50%);
+  transition: width 0.3s, height 0.3s, background 0.3s;
+  mix-blend-mode: difference;
+}
+
+.cursor-ring {
+  position: fixed;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(196,163,90,0.5);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 9998;
+  transform: translate(-50%, -50%);
+  transition: width 0.3s, height 0.3s;
+}
+
+    :root {
+      --cream: #F5F0E8;
+      --sand: #D4C5A9;
+      --charcoal: #1A1814;
+      --gold: #C4A35A;
+      --blush: #C9A99A;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: linear-gradient(135deg, #0D0B09, #1A1814);
+      color: var(--cream);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* Page fade-in */
+    .page {
+      opacity: 0;
+      transform: translateY(30px);
+      animation: pageEnter 1s ease forwards;
+    }
+
+    @keyframes pageEnter {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .card {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(196,163,90,0.2);
+      padding: 48px;
+      width: 100%;
+      max-width: 520px;
+      text-align: center;
+      backdrop-filter: blur(10px);
+    }
+
+    h1 {
+      font-family: 'Cormorant Garamond', serif;
+      font-weight: 300;
+      font-size: 2.8rem;
+      margin-bottom: 12px;
+    }
+
+    p {
+      color: var(--sand);
+      font-size: 0.9rem;
+      margin-bottom: 32px;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    .upload-label {
+      display: inline-block;
+      padding: 14px 32px;
+      border: 1px dashed var(--sand);
+      color: var(--sand);
+      cursor: pointer;
+      margin-bottom: 24px;
+      transition: all 0.3s;
+    }
+
+    .upload-label:hover {
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    .btn {
+      display: inline-block;
+      padding: 14px 36px;
+      background: var(--gold);
+      color: var(--charcoal);
+      border: none;
+      font-size: 0.75rem;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: transform 0.3s, background 0.3s;
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      background: var(--sand);
+    }
+
+    /* Loader */
+    .loader {
+      margin: 30px auto;
+      width: 50px;
+      height: 50px;
+      border: 2px solid rgba(196,163,90,0.2);
+      border-top-color: var(--gold);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      display: none;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .results {
+      margin-top: 30px;
+      text-align: left;
+      display: none;
+      animation: fadeUp 0.8s ease forwards;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .result-item {
+      margin-bottom: 14px;
+      font-size: 0.95rem;
+    }
+
+    .result-item span {
+      color: var(--gold);
+    }
+  </style>
+</head>
+
+<body>
+ <!-- Custom Cursor -->
+<div class="cursor" id="cursor"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+
+
+  <div class="page">
+    <div class="card">
+      <h1>Image Analysis</h1>
+      <p>Upload a photo to analyze your aesthetic profile</p>
+
+      <label class="upload-label">
+        Select Image
+        <input type="file" id="imageInput" accept="image/*">
+      </label>
+
+      <br>
+      <button class="btn" id="analyzeBtn">Analyze</button>
+
+      <div class="loader" id="loader"></div>
+
+      <div class="results" id="results">
+        <div class="result-item">Body Shape: <span id="bodyShape"></span></div>
+        <div class="result-item">Skin Tone: <span id="skinTone"></span></div>
+        <div class="result-item">Face Shape: <span id="faceShape"></span></div>
+      </div>
+    </div>
+  </div>
+
+ <script>
+console.log("🔥 Analyze page JS loaded");
+
+/* =======================
+   CURSOR ANIMATION
+======================= */
+const cursor = document.getElementById('cursor');
+const cursorRing = document.getElementById('cursorRing');
+
+let mouseX = 0, mouseY = 0;
+let ringX = 0, ringY = 0;
+
+document.addEventListener('mousemove', e => {
+  mouseX = e.clientX;
+  mouseY = e.clientY;
+  cursor.style.left = mouseX + 'px';
+  cursor.style.top = mouseY + 'px';
+});
+
+function animateRing() {
+  ringX += (mouseX - ringX) * 0.12;
+  ringY += (mouseY - ringY) * 0.12;
+  cursorRing.style.left = ringX + 'px';
+  cursorRing.style.top = ringY + 'px';
+  requestAnimationFrame(animateRing);
+}
+animateRing();
+
+document.querySelectorAll('button, label').forEach(el => {
+  el.addEventListener('mouseenter', () => {
+    cursor.style.width = '20px';
+    cursor.style.height = '20px';
+    cursorRing.style.width = '60px';
+    cursorRing.style.height = '60px';
+  });
+  el.addEventListener('mouseleave', () => {
+    cursor.style.width = '12px';
+    cursor.style.height = '12px';
+    cursorRing.style.width = '40px';
+    cursorRing.style.height = '40px';
+  });
+});
+
+/* =======================
+   ANALYZE BUTTON LOGIC
+======================= */
+const analyzeBtn = document.getElementById("analyzeBtn");
+const loader = document.getElementById("loader");
+const results = document.getElementById("results");
+
+analyzeBtn.addEventListener("click", async () => {
+  console.log("🔥 Analyze clicked");
+
+  const fileInput = document.getElementById("imageInput");
+  const file = fileInput.files[0];
+
+  if (!file) {
+    alert("Please upload an image first");
+    return;
+  }
+
+  loader.style.display = "block";
+  results.style.display = "none";
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  try {
+    const response = await fetch("http://127.0.0.1:5000/analyze", {
+      method: "POST",
+      body: formData
+    });
+
+    if (!response.ok) {
+      throw new Error("Backend returned error");
+    }
+
+    const data = await response.json();
+    console.log("✅ Backend response:", data);
+
+    loader.style.display = "none";
+    results.style.display = "block";
+
+    document.getElementById("bodyShape").textContent =
+      data.body_shape || "Unknown";
+
+    document.getElementById("skinTone").textContent =
+      data.skin_tone || "Unknown";
+
+    document.getElementById("faceShape").textContent =
+      data.face_shape || "Unknown";
+
+  } catch (err) {
+    loader.style.display = "none";
+    alert("Analysis failed. Check backend & console.");
+    console.error("❌ ERROR:", err);
+  }
+});
+</script>
+
+</body>
+</html>
